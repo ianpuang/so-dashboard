@@ -128,7 +128,8 @@ const DEFAULT_GID = "986560890";      /* used if tab auto-detection fails (curre
 const REFRESH_SECONDS = 60;           /* how often the page re-fetches the sheet */
 const COL = { tech: 12, group: 13, indiv: 14 };  /* 0-based: M, N, O (only M, the roster, is read) */
 const JOB_COL = { techs: 4, perSO: 5 };          /* 0-based: E = technicians on the SO, F = technicians per SO */
-const HIDE_NAMES = ["DANNY", "ADAM", "ALEX", "MARSEILLE"];  /* never shown, even if in the sheet */
+const HIDE_NAMES = ["DANNY", "ADAM", "ALEX", "MARSEILLE", "JAREO", "MACK"];  /* never shown, even if in the sheet */
+const NAME_FIXES = { MATYHEW: "MATHEW", GARYY: "GARRY", KUANG: "KWANG" };  /* col-E typos -> correct nickname */
 const COUNTER_URL = "https://script.google.com/macros/s/AKfycbxXG0QLqrtpbuv7Bg7VdTJgYoOl2GjI8GaK1lYbv0T94OhkOJYYdrFDzSE1g8jhoK7v/exec";  /* Apps Script visit counter; "" disables */
 /* ================================ */
 
@@ -169,7 +170,7 @@ function parseCSV(text){
   return rows;
 }
 function monthLabelFromTab(name){
-  const label = name.replace(/^\s*so\s*/i, "").trim();
+  const label = name.replace(/^\s*so\s*/i, "").replace(/\s*for bar chart\s*$/i, "").trim();
   return label ? label.replace(/\b\w/g, (c) => c.toUpperCase()) : name;
 }
 
@@ -199,6 +200,7 @@ async function loadTabs(){
   const sel = $("tabSelect");
   if (tabs.length > 1){
     sel.innerHTML = tabs.map(t => `<option value="${t.gid}">${esc(monthLabelFromTab(t.name))}</option>`).join("");
+    sel.value = currentGid;   /* rebuilding the options resets the selection to the first tab */
     sel.classList.remove("hidden");
   }
 }
@@ -240,8 +242,9 @@ async function fetchRows(gid){
      number of comma-separated names when F is blank. */
   const jobs = [];
   for (const r of rows){
-    const techs = (r[JOB_COL.techs] || "").trim();
+    let techs = (r[JOB_COL.techs] || "").trim();
     if (!techs || /^technician/i.test(techs)) continue;
+    techs = techs.split(",").map(t => { t = t.trim(); return NAME_FIXES[t.toUpperCase()] || t; }).join(", ");
     const n = num(r[JOB_COL.perSO]) || techs.split(",").filter(s => s.trim()).length || 1;
     jobs.push({ techs: techs.toUpperCase(), share: 1 / n });
   }
